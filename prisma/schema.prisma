@@ -1,0 +1,339 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum MembershipTier {
+  NONE
+  BRONZE
+  SILVER
+  GOLD
+  DIAMOND
+}
+
+enum Role {
+  ADMIN
+  USER
+}
+
+enum PointType {
+  EARN
+  SPEND
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+enum PostCategory {
+  NOTICE
+  FREE
+  FANART
+  REVIEW
+  MEME
+  QUESTION
+  MEMBERSHIP
+}
+
+enum ProductCategory {
+  CLOTHING
+  ACCESSORY
+  DIGITAL
+  LIMITED
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum EventType {
+  RAFFLE
+  QUIZ
+  ANNIVERSARY
+  OTHER
+}
+
+enum GalleryCategory {
+  FANART
+  CAPTURE
+  MEME
+  MEMBERSHIP
+}
+
+enum GameType {
+  ATTENDANCE
+  ROULETTE
+  QUIZ
+  RANDOM_BOX
+}
+
+enum MusicCategory {
+  OPENING
+  ENDING
+  BGM
+  POPULAR
+}
+
+enum ShopItemCategory {
+  NICKNAME_COLOR
+  BADGE
+  PROFILE_FRAME
+  COUPON
+  GAME_PLAY
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+  @@unique([identifier, token])
+}
+
+model User {
+  id               String         @id @default(cuid())
+  username         String?        @unique
+  email            String         @unique
+  emailVerified    DateTime?
+  password         String?
+  nickname         String?
+  profileImage     String?
+  nicknameColor    String?        @default("#333333")
+  membershipTier   MembershipTier @default(NONE)
+  membershipExpire DateTime?
+  points           Int            @default(0)
+  badges           String[]       @default([])
+  role             Role           @default(USER)
+  createdAt        DateTime       @default(now())
+  accounts         Account[]
+  sessions         Session[]
+  posts            Post[]
+  comments         Comment[]
+  likes            Like[]
+  pointHistories   PointHistory[]
+  membershipPayments MembershipPayment[]
+  orders           Order[]
+  cartItems        CartItem[]
+  galleryItems     GalleryItem[]
+  gameHistories    GameHistory[]
+  notifications    Notification[]
+}
+
+model PointHistory {
+  id          String    @id @default(cuid())
+  userId      String
+  amount      Int
+  type        PointType
+  description String
+  createdAt   DateTime  @default(now())
+  expireDate  DateTime?
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model MembershipPayment {
+  id            String        @id @default(cuid())
+  userId        String
+  tier          MembershipTier
+  amount        Int
+  paymentMethod String
+  status        PaymentStatus
+  createdAt     DateTime      @default(now())
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Post {
+  id               String       @id @default(cuid())
+  userId           String
+  category         PostCategory
+  title            String
+  content          String
+  images           String[]     @default([])
+  views            Int          @default(0)
+  likes            Int          @default(0)
+  isMembershipOnly Boolean      @default(false)
+  isPinned         Boolean      @default(false)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  user             User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  comments         Comment[]
+  likedBy          Like[]
+}
+
+model Comment {
+  id        String    @id @default(cuid())
+  postId    String
+  userId    String
+  content   String
+  parentId  String?
+  createdAt DateTime  @default(now())
+  post      Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Like {
+  id        String   @id @default(cuid())
+  postId    String
+  userId    String
+  createdAt DateTime @default(now())
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([postId, userId])
+}
+
+model Schedule {
+  id               String   @id @default(cuid())
+  dayOfWeek        Int
+  startTime        String
+  endTime          String
+  title            String
+  description      String?
+  isMembershipOnly Boolean  @default(false)
+  isDayOff         Boolean  @default(false)
+  createdAt        DateTime @default(now())
+}
+
+model Product {
+  id          String          @id @default(cuid())
+  name        String
+  description String
+  price       Int
+  images      String[]        @default([])
+  category    ProductCategory
+  stock       Int             @default(0)
+  options     Json?
+  isActive    Boolean         @default(true)
+  createdAt   DateTime        @default(now())
+  cartItems   CartItem[]
+}
+
+model Order {
+  id          String      @id @default(cuid())
+  userId      String
+  totalAmount Int
+  pointsUsed  Int         @default(0)
+  status      OrderStatus
+  createdAt   DateTime    @default(now())
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model CartItem {
+  id        String  @id @default(cuid())
+  userId    String
+  productId String
+  quantity  Int     @default(1)
+  options   Json?
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+
+model Event {
+  id          String    @id @default(cuid())
+  title       String
+  description String
+  type        EventType
+  startDate   DateTime
+  endDate     DateTime
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+}
+
+model GalleryItem {
+  id               String          @id @default(cuid())
+  userId           String
+  imageUrl         String
+  description      String?
+  tags             String[]        @default([])
+  category         GalleryCategory
+  likes            Int             @default(0)
+  isMembershipOnly Boolean         @default(false)
+  createdAt        DateTime        @default(now())
+  user             User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Poll {
+  id        String   @id @default(cuid())
+  title     String
+  options   Json
+  endDate   DateTime
+  createdAt DateTime @default(now())
+}
+
+model GameHistory {
+  id           String   @id @default(cuid())
+  userId       String
+  gameType     GameType
+  result       String?
+  pointsEarned Int      @default(0)
+  createdAt    DateTime @default(now())
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Music {
+  id               String        @id @default(cuid())
+  title            String
+  artist           String
+  fileUrl          String
+  albumCover       String?
+  category         MusicCategory
+  isMembershipOnly Boolean       @default(false)
+  playCount        Int           @default(0)
+  lyrics           String?
+  createdAt        DateTime      @default(now())
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String
+  message   String
+  isRead    Boolean  @default(false)
+  link      String?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ShopItem {
+  id          String           @id @default(cuid())
+  name        String
+  description String
+  price       Int
+  category    ShopItemCategory
+  imageUrl    String?
+  isActive    Boolean          @default(true)
+  createdAt   DateTime         @default(now())
+}
